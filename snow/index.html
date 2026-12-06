@@ -1,0 +1,1491 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Add a seamless falling snow animation to any image and export as a compact looping GIF or Animated WebP (max 200px, under 1 MB).">
+  <meta name="author" content="Markus Schmieder">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0b0c10" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="../favicon.ico">
+  <title>Snow Effect — Animated GIF &amp; WebP Generator</title>
+  <script>
+    try {
+      var t = localStorage.getItem("theme");
+      if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+    } catch (e) {}
+  </script>
+  <style>
+    :root {
+      --bg: #fbfbfd;
+      --bg-glow: rgba(59, 91, 253, 0.08);
+      --surface: #ffffff;
+      --surface-alt: #f4f6fa;
+      --text: #15161a;
+      --muted: #5f6470;
+      --border: #e4e6eb;
+      --accent: #3b5bfd;
+      --accent-hover: #2d4ce6;
+      --accent-soft: rgba(59, 91, 253, 0.1);
+      --ok: #15803d;
+      --ok-bg: rgba(22, 163, 74, 0.1);
+      --warn: #b45309;
+      --warn-bg: rgba(245, 158, 11, 0.12);
+      --checker-a: #e9edf3;
+      --checker-b: #ffffff;
+      --shadow: 0 1px 2px rgba(16, 18, 27, 0.04), 0 8px 24px rgba(16, 18, 27, 0.06);
+      --radius: 14px;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --bg: #0b0c10;
+        --bg-glow: rgba(124, 147, 255, 0.11);
+        --surface: #14161c;
+        --surface-alt: #1b1e27;
+        --text: #e8eaf0;
+        --muted: #9aa1b1;
+        --border: #252833;
+        --accent: #7c93ff;
+        --accent-hover: #96a8ff;
+        --accent-soft: rgba(124, 147, 255, 0.14);
+        --ok: #4ade80;
+        --ok-bg: rgba(74, 222, 128, 0.12);
+        --warn: #fbbf24;
+        --warn-bg: rgba(251, 191, 36, 0.12);
+        --checker-a: #1a1e28;
+        --checker-b: #232836;
+        --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.35);
+      }
+    }
+    :root[data-theme="dark"] {
+      --bg: #0b0c10;
+      --bg-glow: rgba(124, 147, 255, 0.11);
+      --surface: #14161c;
+      --surface-alt: #1b1e27;
+      --text: #e8eaf0;
+      --muted: #9aa1b1;
+      --border: #252833;
+      --accent: #7c93ff;
+      --accent-hover: #96a8ff;
+      --accent-soft: rgba(124, 147, 255, 0.14);
+      --ok: #4ade80;
+      --ok-bg: rgba(74, 222, 128, 0.12);
+      --warn: #fbbf24;
+      --warn-bg: rgba(251, 191, 36, 0.12);
+      --checker-a: #1a1e28;
+      --checker-b: #232836;
+      --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: clamp(1.25rem, 4vw, 2.5rem) 16px 3rem;
+      background-color: var(--bg);
+      background-image: radial-gradient(60rem 28rem at 50% -10rem, var(--bg-glow), transparent 70%);
+      background-repeat: no-repeat;
+      color: var(--text);
+      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+      font-size: 15px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .wrap {
+      max-width: 60rem;
+      margin-inline: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+
+    .title-group h1 {
+      margin: 0 0 0.2rem;
+      font-size: clamp(1.45rem, 3.5vw, 2rem);
+      line-height: 1.2;
+      letter-spacing: -0.02em;
+    }
+
+    .title-group p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.94rem;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.45rem;
+      padding: 0.55rem 0.95rem;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: var(--surface);
+      color: var(--text);
+      font: inherit;
+      font-size: 0.88rem;
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+      transition: border-color 0.16s ease, background-color 0.16s ease, transform 0.16s ease;
+    }
+    .btn:hover:not(:disabled) {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+    .btn:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+    :root[data-theme="dark"] .btn-primary {
+      color: #0b0c10;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) .btn-primary {
+        color: #0b0c10;
+      }
+    }
+    .btn-primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+      gap: 1.15rem;
+      align-items: start;
+    }
+
+    @media (max-width: 780px) {
+      .layout {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.15rem;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .panel h2 {
+      margin: 0;
+      font-size: 0.82rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    /* Dropzone */
+    .dropzone {
+      border: 2px dashed var(--border);
+      border-radius: 12px;
+      padding: 1rem;
+      text-align: center;
+      background: var(--surface-alt);
+      cursor: pointer;
+      transition: border-color 0.16s ease, background-color 0.16s ease;
+    }
+    .dropzone:hover,
+    .dropzone.is-drag {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+    .dropzone strong {
+      display: block;
+      font-size: 0.95rem;
+      margin-bottom: 0.2rem;
+    }
+    .dropzone span {
+      display: block;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+    .upload-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+    .file-info {
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    /* Stage / Preview */
+    .stage-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 0.9rem;
+    }
+
+    .stage-box {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 0.85rem;
+      background: var(--surface-alt);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.65rem;
+    }
+
+    .stage-label {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    .checker-frame {
+      min-width: 120px;
+      min-height: 120px;
+      padding: 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background-image:
+        linear-gradient(45deg, var(--checker-a) 25%, transparent 25%),
+        linear-gradient(-45deg, var(--checker-a) 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, var(--checker-a) 75%),
+        linear-gradient(-45deg, transparent 75%, var(--checker-a) 75%);
+      background-size: 16px 16px;
+      background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+      background-color: var(--checker-b);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    canvas,
+    #export-img {
+      display: block;
+      max-width: 200px;
+      max-height: 200px;
+      image-rendering: auto;
+      border-radius: 4px;
+    }
+
+    /* Controls */
+    .controls-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.85rem;
+    }
+
+    .control-row {
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+    }
+
+    .control-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.86rem;
+      font-weight: 600;
+    }
+
+    .control-head output {
+      font-variant-numeric: tabular-nums;
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .bg-options {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.45rem;
+    }
+
+    .chip {
+      padding: 0.38rem 0.72rem;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: var(--surface-alt);
+      color: var(--text);
+      font: inherit;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+    .chip[aria-pressed="true"] {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    input[type="color"] {
+      width: 34px;
+      height: 30px;
+      padding: 2px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface-alt);
+      cursor: pointer;
+    }
+
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.86rem;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .checkbox-row input {
+      accent-color: var(--accent);
+      width: 16px;
+      height: 16px;
+    }
+
+    /* Export Actions */
+    .export-buttons {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.65rem;
+    }
+
+    @media (max-width: 440px) {
+      .export-buttons {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .status-banner {
+      padding: 0.65rem 0.85rem;
+      border-radius: 10px;
+      font-size: 0.84rem;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .status-banner.is-ok {
+      background: var(--ok-bg);
+      border-color: transparent;
+      color: var(--ok);
+      font-weight: 600;
+    }
+    .status-banner.is-warn {
+      background: var(--warn-bg);
+      border-color: transparent;
+      color: var(--warn);
+      font-weight: 600;
+    }
+
+    .download-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.65rem;
+    }
+
+    .hint {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin: 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="title-group">
+        <h1>❄️ Falling Snow Generator</h1>
+        <p>Upload an image, preview a seamless loop, and save as a tiny Animated GIF or Animated WebP (max 200px, &lt; 1 MB).</p>
+      </div>
+      <div class="header-actions">
+        <a class="btn" href="../">← All Projects</a>
+        <button class="btn" id="theme-toggle" type="button" aria-pressed="false">
+          <span id="theme-icon" aria-hidden="true">◐</span>
+          <span id="theme-label">Theme</span>
+        </button>
+      </div>
+    </header>
+
+    <div class="layout">
+      <!-- Left: Upload + Live Preview + Export Preview -->
+      <section class="panel" aria-label="Image and preview">
+        <h2>1. Image &amp; Preview</h2>
+
+        <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Upload an image by clicking or dropping a file">
+          <strong>Drop an image here, click to upload, or paste (Ctrl+V)</strong>
+          <span>JPG, PNG, WebP, or GIF — resized automatically to max 200px</span>
+          <input type="file" id="file-input" accept="image/*" hidden>
+        </div>
+
+        <div class="upload-row">
+          <span class="file-info" id="file-info">Showing built-in winter demo (200 × 150 px)</span>
+          <button type="button" class="chip" id="btn-demo">Reset to Demo</button>
+        </div>
+
+        <div class="stage-grid">
+          <div class="stage-box">
+            <div class="stage-label">
+              <span>Live Preview</span>
+              <span id="dim-badge">200 × 150</span>
+            </div>
+            <div class="checker-frame">
+              <canvas id="preview-canvas" width="200" height="150"></canvas>
+            </div>
+          </div>
+
+          <div class="stage-box">
+            <div class="stage-label">
+              <span>Exported Loop</span>
+              <span id="export-badge">Not exported yet</span>
+            </div>
+            <div class="checker-frame">
+              <img id="export-img" alt="Exported animated snow result" hidden>
+              <span id="export-placeholder" class="hint" style="text-align:center;">Generate GIF or WebP to inspect the final file</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="status-banner" id="status-box">
+          Ready. Adjust snow settings or click Export GIF / Export WebP.
+        </div>
+
+        <div class="download-wrap" id="download-wrap" hidden>
+          <span class="file-info" id="download-meta"></span>
+          <a id="download-link" class="btn btn-primary" download="snow.gif">Download File</a>
+        </div>
+      </section>
+
+      <!-- Right: Controls & Export -->
+      <section class="panel" aria-label="Snow and export settings">
+        <h2>2. Snow &amp; Loop Settings</h2>
+
+        <div class="controls-list">
+          <div class="control-row">
+            <div class="control-head">
+              <label for="opt-size">Max Resolution (px)</label>
+              <output id="val-size">200 px</output>
+            </div>
+            <input type="range" id="opt-size" min="64" max="200" step="8" value="200">
+          </div>
+
+          <div class="control-row">
+            <div class="control-head">
+              <label for="opt-count">Snowflake Amount</label>
+              <output id="val-count">55</output>
+            </div>
+            <input type="range" id="opt-count" min="10" max="140" step="5" value="55">
+          </div>
+
+          <div class="control-row">
+            <div class="control-head">
+              <label for="opt-flake">Flake Size</label>
+              <output id="val-flake">1.0×</output>
+            </div>
+            <input type="range" id="opt-flake" min="0.6" max="2.2" step="0.1" value="1.0">
+          </div>
+
+          <div class="control-row">
+            <div class="control-head">
+              <label for="opt-wind">Wind Sway</label>
+              <output id="val-wind">8 px</output>
+            </div>
+            <input type="range" id="opt-wind" min="0" max="24" step="2" value="8">
+          </div>
+
+          <div class="control-row">
+            <div class="control-head">
+              <label for="opt-frames">Loop Frames</label>
+              <output id="val-frames">24 frames</output>
+            </div>
+            <input type="range" id="opt-frames" min="12" max="40" step="2" value="24">
+          </div>
+
+          <div class="control-row">
+            <div class="control-head">
+              <label for="opt-fps">Speed (FPS)</label>
+              <output id="val-fps">15 fps</output>
+            </div>
+            <input type="range" id="opt-fps" min="8" max="24" step="1" value="15">
+          </div>
+
+          <div class="control-row">
+            <div class="control-head">
+              <span>Background (for transparent PNGs)</span>
+            </div>
+            <div class="bg-options" role="group" aria-label="Background fill mode">
+              <button type="button" class="chip bg-mode" data-bg="transparent" aria-pressed="true">Transparent</button>
+              <button type="button" class="chip bg-mode" data-bg="night" aria-pressed="false">Night Sky</button>
+              <button type="button" class="chip bg-mode" data-bg="custom" aria-pressed="false">Custom</button>
+              <input type="color" id="opt-bgcolor" value="#0b192c" aria-label="Custom background color" hidden>
+            </div>
+          </div>
+
+          <label class="checkbox-row">
+            <input type="checkbox" id="opt-tint">
+            <span>Subtle cool winter tint on image</span>
+          </label>
+        </div>
+
+        <h2>3. Export Endless Loop (&lt; 1 MB)</h2>
+
+        <div class="export-buttons">
+          <button type="button" class="btn btn-primary" id="btn-export-gif">Export Animated GIF</button>
+          <button type="button" class="btn btn-primary" id="btn-export-webp">Export Animated WebP</button>
+        </div>
+
+        <p class="hint">
+          All processing runs locally in your browser. If an export approaches 1 MB, frame count or WebP quality is automatically stepped down to stay under the limit.
+        </p>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      /* ---------- Theme Toggle ---------- */
+      const root = document.documentElement;
+      const themeBtn = document.getElementById("theme-toggle");
+      const themeIcon = document.getElementById("theme-icon");
+      const themeLabel = document.getElementById("theme-label");
+      const media = window.matchMedia("(prefers-color-scheme: dark)");
+
+      function isDark() {
+        return root.dataset.theme ? root.dataset.theme === "dark" : media.matches;
+      }
+
+      function renderTheme() {
+        const dark = isDark();
+        themeIcon.textContent = dark ? "☀" : "☾";
+        themeLabel.textContent = dark ? "Light" : "Dark";
+        themeBtn.setAttribute("aria-pressed", String(dark));
+      }
+
+      themeBtn.addEventListener("click", () => {
+        const next = isDark() ? "light" : "dark";
+        root.dataset.theme = next;
+        try { localStorage.setItem("theme", next); } catch (_) {}
+        renderTheme();
+      });
+      media.addEventListener("change", () => {
+        if (!root.dataset.theme) renderTheme();
+      });
+      renderTheme();
+
+      /* ---------- App State & Elements ---------- */
+      const MAX_BYTES = 1024 * 1024; // 1 MB cap
+      const previewCanvas = document.getElementById("preview-canvas");
+      const previewCtx = previewCanvas.getContext("2d", { willReadFrequently: true });
+      const offscreenCanvas = document.createElement("canvas");
+      const offscreenCtx = offscreenCanvas.getContext("2d", { willReadFrequently: true });
+
+      const dropzone = document.getElementById("dropzone");
+      const fileInput = document.getElementById("file-input");
+      const fileInfo = document.getElementById("file-info");
+      const dimBadge = document.getElementById("dim-badge");
+      const btnDemo = document.getElementById("btn-demo");
+
+      const optSize = document.getElementById("opt-size");
+      const optCount = document.getElementById("opt-count");
+      const optFlake = document.getElementById("opt-flake");
+      const optWind = document.getElementById("opt-wind");
+      const optFrames = document.getElementById("opt-frames");
+      const optFps = document.getElementById("opt-fps");
+      const optBgColor = document.getElementById("opt-bgcolor");
+      const optTint = document.getElementById("opt-tint");
+      const bgModeBtns = Array.from(document.querySelectorAll(".bg-mode"));
+
+      const valSize = document.getElementById("val-size");
+      const valCount = document.getElementById("val-count");
+      const valFlake = document.getElementById("val-flake");
+      const valWind = document.getElementById("val-wind");
+      const valFrames = document.getElementById("val-frames");
+      const valFps = document.getElementById("val-fps");
+
+      const btnGif = document.getElementById("btn-export-gif");
+      const btnWebp = document.getElementById("btn-export-webp");
+      const statusBox = document.getElementById("status-box");
+      const exportImg = document.getElementById("export-img");
+      const exportPlaceholder = document.getElementById("export-placeholder");
+      const exportBadge = document.getElementById("export-badge");
+      const downloadWrap = document.getElementById("download-wrap");
+      const downloadMeta = document.getElementById("download-meta");
+      const downloadLink = document.getElementById("download-link");
+
+      let sourceImage = null; // HTMLCanvasElement or HTMLImageElement
+      let sourceLabel = "built-in winter demo";
+      let bgMode = "transparent";
+      let flakes = [];
+      let animStart = performance.now();
+      let exportObjectUrl = null;
+      let isExporting = false;
+      let webpSupported = false;
+
+      /* ---------- Feature Detect Native WebP Encoding ---------- */
+      function checkWebpSupport() {
+        const testCanvas = document.createElement("canvas");
+        testCanvas.width = 4;
+        testCanvas.height = 4;
+        testCanvas.toBlob((blob) => {
+          webpSupported = Boolean(blob && blob.type === "image/webp");
+          if (!webpSupported) {
+            btnWebp.disabled = true;
+            btnWebp.title = "Your browser does not support WebP encoding; use Animated GIF instead.";
+          }
+        }, "image/webp", 0.8);
+      }
+      checkWebpSupport();
+
+      /* ---------- Built-in Procedural Winter Demo Image ---------- */
+      function createDemoImage() {
+        const c = document.createElement("canvas");
+        c.width = 400;
+        c.height = 300;
+        const ctx = c.getContext("2d");
+
+        const sky = ctx.createLinearGradient(0, 0, 0, 300);
+        sky.addColorStop(0, "#0b1930");
+        sky.addColorStop(0.65, "#193a63");
+        sky.addColorStop(1, "#2a5582");
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, 400, 300);
+
+        // Moon
+        ctx.fillStyle = "rgba(255, 248, 220, 0.92)";
+        ctx.beginPath();
+        ctx.arc(315, 62, 24, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "rgba(255, 248, 220, 0.14)";
+        ctx.beginPath();
+        ctx.arc(315, 62, 42, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Distant mountains
+        ctx.fillStyle = "#162d4c";
+        ctx.beginPath();
+        ctx.moveTo(0, 225);
+        ctx.lineTo(85, 145);
+        ctx.lineTo(175, 210);
+        ctx.lineTo(270, 130);
+        ctx.lineTo(360, 195);
+        ctx.lineTo(400, 175);
+        ctx.lineTo(400, 300);
+        ctx.lineTo(0, 300);
+        ctx.closePath();
+        ctx.fill();
+
+        // Snow hills
+        ctx.fillStyle = "#d9e8f7";
+        ctx.beginPath();
+        ctx.moveTo(0, 232);
+        ctx.quadraticCurveTo(110, 204, 220, 234);
+        ctx.quadraticCurveTo(320, 258, 400, 224);
+        ctx.lineTo(400, 300);
+        ctx.lineTo(0, 300);
+        ctx.closePath();
+        ctx.fill();
+
+        // Pine trees
+        const drawTree = (x, y, s, color) => {
+          ctx.fillStyle = color;
+          for (let layer = 0; layer < 3; layer++) {
+            const topY = y - (48 - layer * 10) * s;
+            const botY = y - (14 - layer * 10) * s + 18 * s;
+            const halfW = (14 + layer * 6) * s;
+            ctx.beginPath();
+            ctx.moveTo(x, topY);
+            ctx.lineTo(x + halfW, botY);
+            ctx.lineTo(x - halfW, botY);
+            ctx.closePath();
+            ctx.fill();
+          }
+        };
+        drawTree(75, 242, 1.0, "#123834");
+        drawTree(112, 248, 0.78, "#164640");
+        drawTree(295, 246, 0.9, "#123834");
+
+        // Warm cabin
+        ctx.fillStyle = "#3f261b";
+        ctx.fillRect(182, 198, 52, 36);
+        ctx.fillStyle = "#e8f1fa";
+        ctx.beginPath();
+        ctx.moveTo(174, 200);
+        ctx.lineTo(208, 174);
+        ctx.lineTo(242, 200);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = "#ffd166";
+        ctx.fillRect(193, 210, 12, 12);
+        ctx.fillRect(212, 210, 12, 12);
+
+        return c;
+      }
+
+      /* ---------- Dimension & Base Layer Preparation ---------- */
+      function getTargetDimensions() {
+        const maxSide = Number(optSize.value);
+        const sw = sourceImage.naturalWidth || sourceImage.width || 200;
+        const sh = sourceImage.naturalHeight || sourceImage.height || 200;
+        const scale = Math.min(1, maxSide / Math.max(sw, sh));
+        // Ensure at least 16px and even width/height for clean WebP/GIF encoding
+        const w = Math.max(16, Math.round(sw * scale));
+        const h = Math.max(16, Math.round(sh * scale));
+        return { w, h };
+      }
+
+      function rebuildBaseCanvas() {
+        const { w, h } = getTargetDimensions();
+        if (previewCanvas.width !== w || previewCanvas.height !== h) {
+          previewCanvas.width = w;
+          previewCanvas.height = h;
+          offscreenCanvas.width = w;
+          offscreenCanvas.height = h;
+        }
+        dimBadge.textContent = w + " × " + h;
+        fileInfo.textContent = "Source: " + sourceLabel + " → " + w + " × " + h + " px";
+
+        offscreenCtx.clearRect(0, 0, w, h);
+        if (bgMode === "night") {
+          offscreenCtx.fillStyle = "#0b192c";
+          offscreenCtx.fillRect(0, 0, w, h);
+        } else if (bgMode === "custom") {
+          offscreenCtx.fillStyle = optBgColor.value;
+          offscreenCtx.fillRect(0, 0, w, h);
+        }
+        offscreenCtx.drawImage(sourceImage, 0, 0, w, h);
+
+        if (optTint.checked) {
+          offscreenCtx.save();
+          offscreenCtx.globalCompositeOperation = "source-atop";
+          offscreenCtx.fillStyle = "rgba(130, 185, 255, 0.16)";
+          offscreenCtx.fillRect(0, 0, w, h);
+          offscreenCtx.restore();
+        }
+      }
+
+      /* ---------- Deterministic Seamless Snowflakes ---------- */
+      function mulberry32(seed) {
+        let a = seed >>> 0;
+        return () => {
+          a |= 0;
+          a = (a + 0x6D2B79F5) | 0;
+          let t = Math.imul(a ^ (a >>> 15), 1 | a);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      function generateFlakes() {
+        const count = Number(optCount.value);
+        const rng = mulberry32(20261206 + count * 31);
+        flakes = [];
+        for (let i = 0; i < count; i++) {
+          const depth = 0.35 + rng() * 0.65; // 0.35 (far) .. 1.0 (near)
+          // Integer vertical cycles per loop guarantee exact seamless wrapping
+          const cyclesY = depth > 0.78 ? 2 : 1;
+          const cyclesX = rng() > 0.5 ? 2 : 1;
+          flakes.push({
+            x0: rng(),
+            y0: rng(),
+            depth,
+            radius: 0.8 + depth * 1.9,
+            alpha: 0.45 + depth * 0.52,
+            cyclesY,
+            cyclesX,
+            swayPhase: rng() * Math.PI * 2,
+            swayFactor: 0.4 + rng() * 0.7
+          });
+        }
+      }
+
+      function renderFrame(ctx, tNorm) {
+        const w = ctx.canvas.width;
+        const h = ctx.canvas.height;
+        ctx.clearRect(0, 0, w, h);
+        ctx.drawImage(offscreenCanvas, 0, 0);
+
+        const flakeScale = Number(optFlake.value);
+        const windAmp = Number(optWind.value);
+        const maxR = 3.2 * flakeScale;
+        const spanY = h + maxR * 2;
+        const spanX = w + maxR * 2;
+
+        for (let i = 0; i < flakes.length; i++) {
+          const f = flakes[i];
+          const r = Math.max(0.7, f.radius * flakeScale * (w / 200));
+          const progressY = (f.y0 + f.cyclesY * tNorm) % 1;
+          const y = progressY * spanY - maxR;
+
+          const sway = windAmp * f.depth * f.swayFactor * (w / 200)
+            * Math.sin(2 * Math.PI * f.cyclesX * tNorm + f.swayPhase);
+          let x = (f.x0 * spanX + sway) % spanX;
+          if (x < 0) x += spanX;
+          x -= maxR;
+
+          // Soft halo for larger flakes, crisp circle for tiny ones
+          if (r >= 1.5) {
+            const grad = ctx.createRadialGradient(x, y, 0, x, y, r);
+            grad.addColorStop(0, "rgba(255, 255, 255, " + f.alpha.toFixed(2) + ")");
+            grad.addColorStop(0.55, "rgba(245, 250, 255, " + (f.alpha * 0.85).toFixed(2) + ")");
+            grad.addColorStop(1, "rgba(255, 255, 255, 0)");
+            ctx.fillStyle = grad;
+          } else {
+            ctx.fillStyle = "rgba(255, 255, 255, " + f.alpha.toFixed(2) + ")";
+          }
+          ctx.beginPath();
+          ctx.arc(x, y, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      function tick() {
+        if (sourceImage && !isExporting) {
+          const totalFrames = Number(optFrames.value);
+          const fps = Number(optFps.value);
+          const loopMs = (totalFrames / fps) * 1000;
+          const elapsed = (performance.now() - animStart) % loopMs;
+          renderFrame(previewCtx, elapsed / loopMs);
+        }
+        requestAnimationFrame(tick);
+      }
+
+      /* ---------- Upload / Drag / Paste ---------- */
+      function loadFile(file) {
+        if (!file || !file.type.startsWith("image/")) {
+          setStatus("Please select a valid image file (PNG, JPG, WebP, GIF).", "warn");
+          return;
+        }
+        const url = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = () => {
+          URL.revokeObjectURL(url);
+          sourceImage = img;
+          sourceLabel = file.name || "uploaded image";
+          rebuildBaseCanvas();
+          clearExportOutput();
+          setStatus("Image loaded (" + img.naturalWidth + "×" + img.naturalHeight + " → max " + optSize.value + "px). Ready to export.", "ok");
+        };
+        img.onerror = () => {
+          URL.revokeObjectURL(url);
+          setStatus("Could not decode that image file.", "warn");
+        };
+        img.src = url;
+      }
+
+      dropzone.addEventListener("click", () => fileInput.click());
+      dropzone.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          fileInput.click();
+        }
+      });
+      fileInput.addEventListener("change", (e) => {
+        if (e.target.files && e.target.files[0]) loadFile(e.target.files[0]);
+      });
+
+      dropzone.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        dropzone.classList.add("is-drag");
+      });
+      dropzone.addEventListener("dragleave", () => dropzone.classList.remove("is-drag"));
+      dropzone.addEventListener("drop", (e) => {
+        e.preventDefault();
+        dropzone.classList.remove("is-drag");
+        if (e.dataTransfer && e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]);
+      });
+
+      document.addEventListener("paste", (e) => {
+        const items = e.clipboardData && e.clipboardData.items;
+        if (!items) return;
+        for (const item of items) {
+          if (item.type.startsWith("image/")) {
+            loadFile(item.getAsFile());
+            break;
+          }
+        }
+      });
+
+      btnDemo.addEventListener("click", () => {
+        sourceImage = createDemoImage();
+        sourceLabel = "built-in winter demo";
+        fileInput.value = "";
+        rebuildBaseCanvas();
+        clearExportOutput();
+        setStatus("Reset to built-in winter demo.", "");
+      });
+
+      /* ---------- Control Bindings ---------- */
+      function syncLabels() {
+        valSize.textContent = optSize.value + " px";
+        valCount.textContent = optCount.value;
+        valFlake.textContent = Number(optFlake.value).toFixed(1) + "×";
+        valWind.textContent = optWind.value + " px";
+        valFrames.textContent = optFrames.value + " frames";
+        valFps.textContent = optFps.value + " fps";
+      }
+
+      [optSize, optTint, optBgColor].forEach((el) => {
+        el.addEventListener("input", () => {
+          syncLabels();
+          rebuildBaseCanvas();
+        });
+      });
+
+      optCount.addEventListener("input", () => {
+        syncLabels();
+        generateFlakes();
+      });
+
+      [optFlake, optWind, optFrames, optFps].forEach((el) => {
+        el.addEventListener("input", syncLabels);
+      });
+
+      bgModeBtns.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          bgMode = btn.dataset.bg;
+          bgModeBtns.forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+          optBgColor.hidden = bgMode !== "custom";
+          rebuildBaseCanvas();
+        });
+      });
+
+      /* ---------- Status & Result Helpers ---------- */
+      function setStatus(msg, kind) {
+        statusBox.textContent = msg;
+        statusBox.className = "status-banner" + (kind === "ok" ? " is-ok" : kind === "warn" ? " is-warn" : "");
+      }
+
+      function clearExportOutput() {
+        if (exportObjectUrl) {
+          URL.revokeObjectURL(exportObjectUrl);
+          exportObjectUrl = null;
+        }
+        exportImg.hidden = true;
+        exportImg.removeAttribute("src");
+        exportPlaceholder.hidden = false;
+        exportBadge.textContent = "Not exported yet";
+        downloadWrap.hidden = true;
+      }
+
+      function formatBytes(bytes) {
+        if (bytes < 1024) return bytes + " B";
+        const kb = bytes / 1024;
+        if (kb < 1024) return kb.toFixed(1) + " KB";
+        return (kb / 1024).toFixed(2) + " MB";
+      }
+
+      function showExportResult(blob, ext, note) {
+        clearExportOutput();
+        exportObjectUrl = URL.createObjectURL(blob);
+        exportImg.src = exportObjectUrl;
+        exportImg.hidden = false;
+        exportPlaceholder.hidden = true;
+
+        const sizeStr = formatBytes(blob.size);
+        exportBadge.textContent = ext.toUpperCase() + " · " + sizeStr;
+        downloadLink.href = exportObjectUrl;
+        downloadLink.download = "snow-effect." + ext;
+        downloadLink.textContent = "Download " + ext.toUpperCase() + " (" + sizeStr + ")";
+        downloadMeta.textContent = previewCanvas.width + "×" + previewCanvas.height + " px · Endless loop · " + sizeStr;
+        downloadWrap.hidden = false;
+
+        if (blob.size <= MAX_BYTES) {
+          setStatus("Done! Generated " + ext.toUpperCase() + " (" + sizeStr + ")." + (note ? " " + note : ""), "ok");
+        } else {
+          setStatus("Warning: File is " + sizeStr + " (above 1 MB). Try reducing Loop Frames or Max Resolution.", "warn");
+        }
+      }
+
+      /* ================================================================
+         PURE-JS ANIMATED GIF89a ENCODER (Median-Cut Palette + LZW)
+         ================================================================ */
+      function buildMedianCutPalette(rgba, maxColors, reserveSnow) {
+        // Reserve index 0 for transparency/black, plus crisp snow whites at end
+        const snowColors = reserveSnow
+          ? [
+              [255, 255, 255], [248, 251, 255], [240, 246, 255], [230, 240, 252],
+              [216, 230, 248], [200, 218, 242], [182, 204, 232], [164, 190, 224]
+            ]
+          : [];
+        const targetBuckets = Math.max(2, maxColors - 1 - snowColors.length);
+
+        const samples = [];
+        const step = rgba.length > 40000 * 4 ? 8 : 4;
+        for (let i = 0; i < rgba.length; i += step) {
+          if (rgba[i + 3] >= 128) {
+            samples.push([rgba[i], rgba[i + 1], rgba[i + 2]]);
+          }
+        }
+        if (samples.length === 0) samples.push([11, 25, 44]);
+
+        let boxes = [samples];
+        while (boxes.length < targetBuckets) {
+          let bestIdx = -1;
+          let bestRange = -1;
+          let bestChannel = 0;
+
+          for (let b = 0; b < boxes.length; b++) {
+            const box = boxes[b];
+            if (box.length < 2) continue;
+            let minR = 255, maxR = 0, minG = 255, maxG = 0, minB = 255, maxB = 0;
+            for (let i = 0; i < box.length; i++) {
+              const p = box[i];
+              if (p[0] < minR) minR = p[0];
+              if (p[0] > maxR) maxR = p[0];
+              if (p[1] < minG) minG = p[1];
+              if (p[1] > maxG) maxG = p[1];
+              if (p[2] < minB) minB = p[2];
+              if (p[2] > maxB) maxB = p[2];
+            }
+            const rR = maxR - minR, rG = maxG - minG, rB = maxB - minB;
+            const maxSpan = Math.max(rR, rG, rB);
+            if (maxSpan > bestRange) {
+              bestRange = maxSpan;
+              bestIdx = b;
+              bestChannel = maxSpan === rG ? 1 : maxSpan === rB ? 2 : 0;
+            }
+          }
+
+          if (bestIdx === -1 || bestRange <= 0) break;
+          const splitBox = boxes.splice(bestIdx, 1)[0];
+          splitBox.sort((a, b) => a[bestChannel] - b[bestChannel]);
+          const mid = splitBox.length >> 1;
+          boxes.push(splitBox.slice(0, mid), splitBox.slice(mid));
+        }
+
+        const palette = [[0, 0, 0]]; // index 0 = transparent / reserved
+        for (const box of boxes) {
+          let sr = 0, sg = 0, sb = 0;
+          for (let i = 0; i < box.length; i++) {
+            sr += box[i][0];
+            sg += box[i][1];
+            sb += box[i][2];
+          }
+          const n = box.length;
+          palette.push([Math.round(sr / n), Math.round(sg / n), Math.round(sb / n)]);
+        }
+        for (const sc of snowColors) palette.push(sc);
+        while (palette.length < 256) palette.push([0, 0, 0]);
+        return palette;
+      }
+
+      function createRgb555Lut(palette) {
+        const cache = new Int16Array(32768);
+        cache.fill(-1);
+        return (r, g, b) => {
+          const key = ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3);
+          const cached = cache[key];
+          if (cached !== -1) return cached;
+          let bestIdx = 1;
+          let bestDist = Infinity;
+          for (let i = 1; i < 256; i++) {
+            const c = palette[i];
+            const dr = r - c[0];
+            const dg = g - c[1];
+            const db = b - c[2];
+            const dist = dr * dr + dg * dg + db * db;
+            if (dist < bestDist) {
+              bestDist = dist;
+              bestIdx = i;
+              if (dist === 0) break;
+            }
+          }
+          cache[key] = bestIdx;
+          return bestIdx;
+        };
+      }
+
+      function lzwEncode(indices, minCodeSize) {
+        const clearCode = 1 << minCodeSize;
+        const eoiCode = clearCode + 1;
+        const out = [];
+        let curByte = 0;
+        let curBit = 0;
+
+        const writeBits = (code, bits) => {
+          curByte |= code << curBit;
+          curBit += bits;
+          while (curBit >= 8) {
+            out.push(curByte & 0xff);
+            curByte >>= 8;
+            curBit -= 8;
+          }
+        };
+
+        let codeSize = minCodeSize + 1;
+        let nextCode = eoiCode + 1;
+        let dict = new Map();
+
+        const resetDict = () => {
+          dict.clear();
+          codeSize = minCodeSize + 1;
+          nextCode = eoiCode + 1;
+        };
+
+        writeBits(clearCode, codeSize);
+        let prefix = indices[0];
+
+        for (let i = 1; i < indices.length; i++) {
+          const k = indices[i];
+          const key = (prefix << 8) | k;
+          const found = dict.get(key);
+          if (found !== undefined) {
+            prefix = found;
+          } else {
+            writeBits(prefix, codeSize);
+            if (nextCode < 4096) {
+              dict.set(key, nextCode++);
+              if (nextCode > (1 << codeSize) && codeSize < 12) {
+                codeSize++;
+              }
+            } else {
+              writeBits(clearCode, codeSize);
+              resetDict();
+            }
+            prefix = k;
+          }
+        }
+
+        writeBits(prefix, codeSize);
+        writeBits(eoiCode, codeSize);
+        if (curBit > 0) out.push(curByte & 0xff);
+        return out;
+      }
+
+      function encodeGif(framesRgba, width, height, delayCs, hasAlpha) {
+        // Build palette from frame 0 (includes base image + snow)
+        const palette = buildMedianCutPalette(framesRgba[0], 256, true);
+        const mapColor = createRgb555Lut(palette);
+
+        const bytes = [];
+        const pushStr = (s) => { for (let i = 0; i < s.length; i++) bytes.push(s.charCodeAt(i)); };
+        const pushU16 = (v) => { bytes.push(v & 0xff, (v >> 8) & 0xff); };
+
+        // Header + Logical Screen Descriptor
+        pushStr("GIF89a");
+        pushU16(width);
+        pushU16(height);
+        bytes.push(0xF7, 0x00, 0x00);
+
+        // Global Color Table (256 * 3)
+        for (let i = 0; i < 256; i++) {
+          bytes.push(palette[i][0], palette[i][1], palette[i][2]);
+        }
+
+        // Netscape 2.0 Application Extension (endless loop = 0)
+        bytes.push(0x21, 0xFF, 0x0B);
+        pushStr("NETSCAPE2.0");
+        bytes.push(0x03, 0x01, 0x00, 0x00, 0x00);
+
+        const pixelCount = width * height;
+        const indices = new Uint8Array(pixelCount);
+
+        for (let f = 0; f < framesRgba.length; f++) {
+          const rgba = framesRgba[f];
+          for (let p = 0; p < pixelCount; p++) {
+            const off = p * 4;
+            if (hasAlpha && rgba[off + 3] < 128) {
+              indices[p] = 0;
+            } else {
+              indices[p] = mapColor(rgba[off], rgba[off + 1], rgba[off + 2]);
+            }
+          }
+
+          // Graphic Control Extension
+          bytes.push(0x21, 0xF9, 0x04);
+          bytes.push(hasAlpha ? 0x09 : 0x04);
+          pushU16(delayCs);
+          bytes.push(0x00, 0x00);
+
+          // Image Descriptor
+          bytes.push(0x2C);
+          pushU16(0);
+          pushU16(0);
+          pushU16(width);
+          pushU16(height);
+          bytes.push(0x00);
+
+          // LZW Image Data
+          bytes.push(0x08);
+          const lzwBytes = lzwEncode(indices, 8);
+          for (let i = 0; i < lzwBytes.length; i += 255) {
+            const chunkLen = Math.min(255, lzwBytes.length - i);
+            bytes.push(chunkLen);
+            for (let j = 0; j < chunkLen; j++) {
+              bytes.push(lzwBytes[i + j]);
+            }
+          }
+          bytes.push(0x00);
+        }
+
+        bytes.push(0x3B); // GIF Trailer
+        return new Blob([new Uint8Array(bytes)], { type: "image/gif" });
+      }
+
+      /* ================================================================
+         PURE-JS ANIMATED WEBP MUXER (VP8X + ANIM + ANMF Chunks)
+         ================================================================ */
+      function parseWebpFrameChunks(buffer) {
+        const view = new DataView(buffer);
+        const bytes = new Uint8Array(buffer);
+        const readFourCC = (pos) =>
+          String.fromCharCode(bytes[pos], bytes[pos + 1], bytes[pos + 2], bytes[pos + 3]);
+
+        if (bytes.length < 12 || readFourCC(0) !== "RIFF" || readFourCC(8) !== "WEBP") {
+          throw new Error("Browser did not output valid WebP frame data.");
+        }
+
+        const payloadChunks = [];
+        let hasAlpha = false;
+        let offset = 12;
+
+        while (offset + 8 <= bytes.length) {
+          const fourCC = readFourCC(offset);
+          const size = view.getUint32(offset + 4, true);
+          const chunkStart = offset + 8;
+          const chunkEnd = chunkStart + size;
+          if (chunkEnd > bytes.length) break;
+
+          if (fourCC === "ALPH" || fourCC === "VP8 " || fourCC === "VP8L") {
+            if (fourCC === "ALPH") hasAlpha = true;
+            if (fourCC === "VP8L") {
+              // VP8L bit 4 of byte 4 after signature indicates alpha_is_used
+              if (size >= 5 && (bytes[chunkStart + 4] & 0x10) !== 0) {
+                hasAlpha = true;
+              }
+            }
+            payloadChunks.push({
+              fourCC,
+              data: bytes.subarray(chunkStart, chunkEnd)
+            });
+          }
+
+          offset = chunkEnd + (size & 1);
+        }
+
+        return { payloadChunks, hasAlpha };
+      }
+
+      function muxAnimatedWebp(frameBuffers, width, height, durationMs) {
+        const parsedFrames = frameBuffers.map(parseWebpFrameChunks);
+        const anyAlpha = parsedFrames.some((f) => f.hasAlpha);
+
+        const chunks = [];
+        const writeU24 = (arr, pos, val) => {
+          arr[pos] = val & 0xff;
+          arr[pos + 1] = (val >> 8) & 0xff;
+          arr[pos + 2] = (val >> 16) & 0xff;
+        };
+        const makeChunk = (fourCC, payload) => {
+          const pad = payload.length & 1;
+          const out = new Uint8Array(8 + payload.length + pad);
+          for (let i = 0; i < 4; i++) out[i] = fourCC.charCodeAt(i);
+          new DataView(out.buffer).setUint32(4, payload.length, true);
+          out.set(payload, 8);
+          return out;
+        };
+
+        // VP8X (10 bytes)
+        const vp8x = new Uint8Array(10);
+        vp8x[0] = 0x02 | (anyAlpha ? 0x10 : 0x00); // Animation + optional Alpha
+        writeU24(vp8x, 4, width - 1);
+        writeU24(vp8x, 7, height - 1);
+        chunks.push(makeChunk("VP8X", vp8x));
+
+        // ANIM (6 bytes): transparent BGRA + loopCount=0 (infinite)
+        const anim = new Uint8Array(6);
+        chunks.push(makeChunk("ANIM", anim));
+
+        // ANMF per frame
+        for (const frame of parsedFrames) {
+          let subSize = 0;
+          const subChunks = frame.payloadChunks.map((c) => makeChunk(c.fourCC, c.data));
+          for (const sc of subChunks) subSize += sc.length;
+
+          const anmfPayload = new Uint8Array(16 + subSize);
+          writeU24(anmfPayload, 6, width - 1);
+          writeU24(anmfPayload, 9, height - 1);
+          writeU24(anmfPayload, 12, durationMs);
+          anmfPayload[15] = 0x03; // Dispose to background (1) + Do not blend (1)
+
+          let pos = 16;
+          for (const sc of subChunks) {
+            anmfPayload.set(sc, pos);
+            pos += sc.length;
+          }
+          chunks.push(makeChunk("ANMF", anmfPayload));
+        }
+
+        let totalPayload = 4; // 'WEBP'
+        for (const c of chunks) totalPayload += c.length;
+        const riff = new Uint8Array(8 + totalPayload);
+        riff[0] = 82; riff[1] = 73; riff[2] = 70; riff[3] = 70; // RIFF
+        new DataView(riff.buffer).setUint32(4, totalPayload, true);
+        riff[8] = 87; riff[9] = 69; riff[10] = 66; riff[11] = 80; // WEBP
+        let p = 12;
+        for (const c of chunks) {
+          riff.set(c, p);
+          p += c.length;
+        }
+
+        return new Blob([riff], { type: "image/webp" });
+      }
+
+      /* ---------- Export Workflows with < 1 MB Safeguard ---------- */
+      function setExportBusy(busy) {
+        isExporting = busy;
+        btnGif.disabled = busy;
+        btnWebp.disabled = busy || !webpSupported;
+      }
+
+      function detectCanvasAlpha(canvas) {
+        if (bgMode !== "transparent") return false;
+        const data = offscreenCtx.getImageData(0, 0, canvas.width, canvas.height).data;
+        for (let i = 3; i < data.length; i += 4) {
+          if (data[i] < 128) return true;
+        }
+        return false;
+      }
+
+      function captureFrames(frameCount) {
+        const workCanvas = document.createElement("canvas");
+        workCanvas.width = previewCanvas.width;
+        workCanvas.height = previewCanvas.height;
+        const workCtx = workCanvas.getContext("2d", { willReadFrequently: true });
+        const frames = [];
+        for (let i = 0; i < frameCount; i++) {
+          renderFrame(workCtx, i / frameCount);
+          frames.push(workCtx.getImageData(0, 0, workCanvas.width, workCanvas.height).data);
+        }
+        return frames;
+      }
+
+      btnGif.addEventListener("click", async () => {
+        if (isExporting) return;
+        setExportBusy(true);
+        try {
+          let frameCount = Number(optFrames.value);
+          const fps = Number(optFps.value);
+          const hasAlpha = detectCanvasAlpha(offscreenCanvas);
+          let blob = null;
+          let note = "";
+
+          // Step down frame count automatically if GIF exceeds 1 MB
+          for (const attemptFrames of [frameCount, Math.min(frameCount, 18), Math.min(frameCount, 12)]) {
+            setStatus("Encoding Animated GIF (" + attemptFrames + " frames)...", "");
+            await new Promise((r) => setTimeout(r, 15));
+            const framesRgba = captureFrames(attemptFrames);
+            const delayCs = Math.max(2, Math.round((100 * (frameCount / attemptFrames)) / fps));
+            blob = encodeGif(framesRgba, previewCanvas.width, previewCanvas.height, delayCs, hasAlpha);
+            if (blob.size <= MAX_BYTES) {
+              if (attemptFrames !== frameCount) {
+                note = "Auto-adjusted to " + attemptFrames + " frames to stay under 1 MB.";
+              }
+              break;
+            }
+          }
+          showExportResult(blob, "gif", note);
+        } catch (err) {
+          setStatus("GIF export failed: " + (err && err.message ? err.message : err), "warn");
+        } finally {
+          setExportBusy(false);
+        }
+      });
+
+      btnWebp.addEventListener("click", async () => {
+        if (isExporting || !webpSupported) return;
+        setExportBusy(true);
+        try {
+          const initialFrames = Number(optFrames.value);
+          const fps = Number(optFps.value);
+          const workCanvas = document.createElement("canvas");
+          workCanvas.width = previewCanvas.width;
+          workCanvas.height = previewCanvas.height;
+          const workCtx = workCanvas.getContext("2d");
+
+          const encodeWebpAttempt = async (frameCount, quality) => {
+            const buffers = [];
+            for (let i = 0; i < frameCount; i++) {
+              renderFrame(workCtx, i / frameCount);
+              const frameBlob = await new Promise((resolve) =>
+                workCanvas.toBlob(resolve, "image/webp", quality)
+              );
+              buffers.push(await frameBlob.arrayBuffer());
+            }
+            const durationMs = Math.max(20, Math.round((1000 * (initialFrames / frameCount)) / fps));
+            return muxAnimatedWebp(buffers, workCanvas.width, workCanvas.height, durationMs);
+          };
+
+          const attempts = [
+            { frames: initialFrames, quality: 0.82, note: "" },
+            { frames: initialFrames, quality: 0.62, note: "Adjusted WebP quality to stay under 1 MB." },
+            { frames: Math.min(initialFrames, 16), quality: 0.55, note: "Adjusted frames & quality to stay under 1 MB." }
+          ];
+
+          let blob = null;
+          let note = "";
+          for (const attempt of attempts) {
+            setStatus("Encoding Animated WebP (" + attempt.frames + " frames, q=" + attempt.quality + ")...", "");
+            blob = await encodeWebpAttempt(attempt.frames, attempt.quality);
+            note = attempt.note;
+            if (blob.size <= MAX_BYTES) break;
+          }
+
+          showExportResult(blob, "webp", note);
+        } catch (err) {
+          setStatus("WebP export failed: " + (err && err.message ? err.message : err), "warn");
+        } finally {
+          setExportBusy(false);
+        }
+      });
+
+      /* ---------- Init ---------- */
+      sourceImage = createDemoImage();
+      syncLabels();
+      generateFlakes();
+      rebuildBaseCanvas();
+      requestAnimationFrame(tick);
+    })();
+  </script>
+</body>
+</html>
