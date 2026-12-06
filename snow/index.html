@@ -79,6 +79,7 @@
     }
 
     * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
 
     body {
       margin: 0;
@@ -527,6 +528,14 @@
 
           <div class="control-row">
             <div class="control-head">
+              <label for="opt-fall-speed">Fall Speed</label>
+              <output id="val-fall-speed">1×</output>
+            </div>
+            <input type="range" id="opt-fall-speed" min="1" max="4" step="1" value="1">
+          </div>
+
+          <div class="control-row">
+            <div class="control-head">
               <label for="opt-wind">Wind Sway</label>
               <output id="val-wind">8 px</output>
             </div>
@@ -543,7 +552,7 @@
 
           <div class="control-row">
             <div class="control-head">
-              <label for="opt-fps">Speed (FPS)</label>
+              <label for="opt-fps">Frame Rate (FPS)</label>
               <output id="val-fps">15 fps</output>
             </div>
             <input type="range" id="opt-fps" min="8" max="24" step="1" value="15">
@@ -628,6 +637,7 @@
       const optSize = document.getElementById("opt-size");
       const optCount = document.getElementById("opt-count");
       const optFlake = document.getElementById("opt-flake");
+      const optFallSpeed = document.getElementById("opt-fall-speed");
       const optWind = document.getElementById("opt-wind");
       const optFrames = document.getElementById("opt-frames");
       const optFps = document.getElementById("opt-fps");
@@ -638,6 +648,7 @@
       const valSize = document.getElementById("val-size");
       const valCount = document.getElementById("val-count");
       const valFlake = document.getElementById("val-flake");
+      const valFallSpeed = document.getElementById("val-fall-speed");
       const valWind = document.getElementById("val-wind");
       const valFrames = document.getElementById("val-frames");
       const valFps = document.getElementById("val-fps");
@@ -845,6 +856,7 @@
         ctx.drawImage(offscreenCanvas, 0, 0);
 
         const flakeScale = Number(optFlake.value);
+        const fallSpeed = Number(optFallSpeed.value);
         const windAmp = Number(optWind.value);
         const maxR = 3.2 * flakeScale;
         const spanY = h + maxR * 2;
@@ -853,7 +865,7 @@
         for (let i = 0; i < flakes.length; i++) {
           const f = flakes[i];
           const r = Math.max(0.7, f.radius * flakeScale * (w / 200));
-          const progressY = (f.y0 + f.cyclesY * tNorm) % 1;
+          const progressY = (f.y0 + f.cyclesY * fallSpeed * tNorm) % 1;
           const y = progressY * spanY - maxR;
 
           const sway = windAmp * f.depth * f.swayFactor * (w / 200)
@@ -959,6 +971,7 @@
         valSize.textContent = optSize.value + " px";
         valCount.textContent = optCount.value;
         valFlake.textContent = Number(optFlake.value).toFixed(1) + "×";
+        valFallSpeed.textContent = optFallSpeed.value + "×";
         valWind.textContent = optWind.value + " px";
         valFrames.textContent = optFrames.value + " frames";
         valFps.textContent = optFps.value + " fps";
@@ -976,7 +989,7 @@
         generateFlakes();
       });
 
-      [optFlake, optWind, optFrames, optFps].forEach((el) => {
+      [optFlake, optFallSpeed, optWind, optFrames, optFps].forEach((el) => {
         el.addEventListener("input", syncLabels);
       });
 
