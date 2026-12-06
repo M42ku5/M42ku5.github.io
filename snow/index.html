@@ -529,9 +529,9 @@
           <div class="control-row">
             <div class="control-head">
               <label for="opt-fall-speed">Fall Speed</label>
-              <output id="val-fall-speed">1×</output>
+              <output id="val-fall-speed">0.4× (4.0s)</output>
             </div>
-            <input type="range" id="opt-fall-speed" min="1" max="4" step="1" value="1">
+            <input type="range" id="opt-fall-speed" min="0" max="8" step="1" value="2">
           </div>
 
           <div class="control-row">
@@ -623,6 +623,7 @@
 
       /* ---------- App State & Elements ---------- */
       const MAX_BYTES = 1024 * 1024; // 1 MB cap
+      const FALL_SPEEDS = [0.15, 0.25, 0.4, 0.6, 0.8, 1, 1.5, 2, 3];
       const previewCanvas = document.getElementById("preview-canvas");
       const previewCtx = previewCanvas.getContext("2d", { willReadFrequently: true });
       const offscreenCanvas = document.createElement("canvas");
@@ -849,6 +850,19 @@
         }
       }
 
+      function getLoopTiming() {
+        const baseFrames = Number(optFrames.value);
+        const fps = Number(optFps.value);
+        const speed = FALL_SPEEDS[Number(optFallSpeed.value)] || 1;
+        const cyclesMult = speed >= 2 ? Math.round(speed) : 1;
+        const speedInTime = speed >= 2 ? 1 : speed;
+        const loopMs = (baseFrames / fps / speedInTime) * 1000;
+        const exportFrames = speed < 1
+          ? Math.min(48, Math.max(baseFrames, Math.round(baseFrames / speed)))
+          : baseFrames;
+        return { speed, cyclesMult, loopMs, exportFrames };
+      }
+
       function renderFrame(ctx, tNorm) {
         const w = ctx.canvas.width;
         const h = ctx.canvas.height;
@@ -856,7 +870,7 @@
         ctx.drawImage(offscreenCanvas, 0, 0);
 
         const flakeScale = Number(optFlake.value);
-        const fallSpeed = Number(optFallSpeed.value);
+        const { cyclesMult } = getLoopTiming();
         const windAmp = Number(optWind.value);
         const maxR = 3.2 * flakeScale;
         const spanY = h + maxR * 2;
@@ -865,7 +879,7 @@
         for (let i = 0; i < flakes.length; i++) {
           const f = flakes[i];
           const r = Math.max(0.7, f.radius * flakeScale * (w / 200));
-          const progressY = (f.y0 + f.cyclesY * fallSpeed * tNorm) % 1;
+          const progressY = (f.y0 + f.cyclesY * cyclesMult * tNorm) % 1;
           const y = progressY * spanY - maxR;
 
           const sway = windAmp * f.depth * f.swayFactor * (w / 200)
@@ -892,9 +906,7 @@
 
       function tick() {
         if (sourceImage && !isExporting) {
-          const totalFrames = Number(optFrames.value);
-          const fps = Number(optFps.value);
-          const loopMs = (totalFrames / fps) * 1000;
+          const { loopMs } = getLoopTiming();
           const elapsed = (performance.now() - animStart) % loopMs;
           renderFrame(previewCtx, elapsed / loopMs);
         }
@@ -971,7 +983,8 @@
         valSize.textContent = optSize.value + " px";
         valCount.textContent = optCount.value;
         valFlake.textContent = Number(optFlake.value).toFixed(1) + "×";
-        valFallSpeed.textContent = optFallSpeed.value + "×";
+        const { speed, loopMs } = getLoopTiming();
+        valFallSpeed.textContent = speed + "× (" + (loopMs / 1000).toFixed(1) + "s)";
         valWind.textContent = optWind.value + " px";
         valFrames.textContent = optFrames.value + " frames";
         valFps.textContent = optFps.value + " fps";
@@ -1417,21 +1430,24 @@
         if (isExporting) return;
         setExportBusy(true);
         try {
-          let frameCount = Number(optFrames.value);
-          const fps = Number(optFps.value);
+          const { loopMs, exportFrames } = getLoopTiming();
           const hasAlpha = detectCanvasAlpha(offscreenCanvas);
           let blob = null;
           let note = "";
 
+          const frameAttempts = Array.from(
+            new Set([exportFrames, Math.min(exportFrames, 24), Math.min(exportFrames, 14)])
+          );
+
           // Step down frame count automatically if GIF exceeds 1 MB
-          for (const attemptFrames of [frameCount, Math.min(frameCount, 18), Math.min(frameCount, 12)]) {
+          for (const attemptFrames of frameAttempts) {
             setStatus("Encoding Animated GIF (" + attemptFrames + " frames)...", "");
             await new Promise((r) => setTimeout(r, 15));
             const framesRgba = captureFrames(attemptFrames);
-            const delayCs = Math.max(2, Math.round((100 * (frameCount / attemptFrames)) / fps));
+            const delayCs = Math.max(2, Math.round(loopMs / attemptFrames / 10));
             blob = encodeGif(framesRgba, previewCanvas.width, previewCanvas.height, delayCs, hasAlpha);
             if (blob.size <= MAX_BYTES) {
-              if (attemptFrames !== frameCount) {
+              if (attemptFrames !== exportFrames) {
                 note = "Auto-adjusted to " + attemptFrames + " frames to stay under 1 MB.";
               }
               break;
@@ -1449,8 +1465,7 @@
         if (isExporting || !webpSupported) return;
         setExportBusy(true);
         try {
-          const initialFrames = Number(optFrames.value);
-          const fps = Number(optFps.value);
+          const { loopMs, exportFrames } = getLoopTiming();
           const workCanvas = document.createElement("canvas");
           workCanvas.width = previewCanvas.width;
           workCanvas.height = previewCanvas.height;
@@ -1465,14 +1480,14 @@
               );
               buffers.push(await frameBlob.arrayBuffer());
             }
-            const durationMs = Math.max(20, Math.round((1000 * (initialFrames / frameCount)) / fps));
+            const durationMs = Math.max(20, Math.round(loopMs / frameCount));
             return muxAnimatedWebp(buffers, workCanvas.width, workCanvas.height, durationMs);
           };
 
           const attempts = [
-            { frames: initialFrames, quality: 0.82, note: "" },
-            { frames: initialFrames, quality: 0.62, note: "Adjusted WebP quality to stay under 1 MB." },
-            { frames: Math.min(initialFrames, 16), quality: 0.55, note: "Adjusted frames & quality to stay under 1 MB." }
+            { frames: exportFrames, quality: 0.82, note: "" },
+            { frames: exportFrames, quality: 0.62, note: "Adjusted WebP quality to stay under 1 MB." },
+            { frames: Math.min(exportFrames, 20), quality: 0.55, note: "Adjusted frames & quality to stay under 1 MB." }
           ];
 
           let blob = null;
