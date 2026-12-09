@@ -256,7 +256,7 @@
         <div class="top">
             <button class="tool" id="repeat" title="Frage wiederholen" hidden>🔊</button>
             <button class="tool" id="level" title="Schwierigkeit" hidden>⭐ Leicht</button>
-            <button class="tool" id="scramble" title="Reihenfolge der Tasten mischen" aria-pressed="false">🔀 Mischen: Aus</button>
+            <button class="tool" id="scramble" title="Reihenfolge der Tasten mischen" aria-pressed="false" hidden>🔀 Mischen: Aus</button>
             <button class="tool" id="mode" title="Quiz / Lernen">🎯 Quiz</button>
             <button class="tool" id="fullscreen" title="Vollbild">⛶</button>
         </div>
@@ -579,10 +579,12 @@
         modeBtn.addEventListener('click', () => {
             if (quiz) {
                 quiz = null;
+                restoreKeyOrder();
                 document.querySelectorAll('.key.hint').forEach(k => k.classList.remove('hint'));
                 modeBtn.textContent = '🎯 Quiz';
                 repeatBtn.hidden = true;
                 levelBtn.hidden = true;
+                scrambleBtn.hidden = true;
                 show(startHtml);
                 speak('Lernen');
             } else {
@@ -590,6 +592,7 @@
                 modeBtn.textContent = '🔤 Lernen';
                 repeatBtn.hidden = false;
                 levelBtn.hidden = false;
+                scrambleBtn.hidden = false;
                 nextQuestion();
             }
         });
