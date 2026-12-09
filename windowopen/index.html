@@ -1,55 +1,289 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<title>open windows</title>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#f3f5fa">
+<meta name="description" content="Open a list of URLs in separate browser tabs.">
+<title>Open multiple links</title>
 <style>
-body{
-margin:0;
-font-family:Arial,sans-serif;
+* {
+  box-sizing: border-box;
 }
-*{
-box-sizing:border-box;
+
+:root {
+  color-scheme: light;
+  --page: #f3f5fa;
+  --surface: #ffffff;
+  --text: #172033;
+  --muted: #657087;
+  --border: #dce2ed;
+  --input: #fbfcfe;
+  --accent: #4f46e5;
+  --accent-hover: #4338ca;
+  --focus: #818cf8;
+  --shadow: 0 24px 70px rgb(34 45 76 / 10%);
 }
-main{
-max-width:800px;
-margin:0 auto;
-padding:0 10px;
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #10131d;
+  --surface: #1a2030;
+  --text: #edf1fb;
+  --muted: #a0abc1;
+  --border: #343d52;
+  --input: #131927;
+  --accent: #938bff;
+  --accent-hover: #aaa4ff;
+  --focus: #aaa4ff;
+  --shadow: 0 24px 70px rgb(0 0 0 / 28%);
 }
-textarea{
-width:100%;
-min-height:50vh;
-font-size:16px;
-font-family:Arial,sans-serif;
+
+body {
+  min-height: 100vh;
+  margin: 0;
+  padding: 32px 20px;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(ellipse at 15% 10%, rgb(99 102 241 / 10%), transparent 34rem),
+    var(--page);
+  color: var(--text);
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  transition: background-color 180ms ease, color 180ms ease;
 }
-button{
-cursor:pointer;
+
+main {
+  width: min(100%, 680px);
+  padding: clamp(24px, 6vw, 48px);
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.topbar {
+  display: flex;
+  justify-content: flex-end;
+  margin: -12px -12px 30px 0;
+}
+
+.theme-toggle {
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 160ms ease, background-color 160ms ease;
+}
+
+.theme-toggle:hover {
+  border-color: var(--accent);
+}
+
+.theme-toggle svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.7;
+}
+
+.eyebrow {
+  margin: 0 0 10px;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+h1 {
+  margin: 0;
+  font-size: clamp(28px, 5vw, 38px);
+  letter-spacing: -0.045em;
+  line-height: 1.15;
+}
+
+.intro {
+  max-width: 48ch;
+  margin: 14px 0 30px;
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1.65;
+}
+
+label {
+  display: block;
+  margin-bottom: 10px;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+textarea {
+  width: 100%;
+  min-height: 230px;
+  display: block;
+  resize: vertical;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  outline: none;
+  background: var(--input);
+  color: var(--text);
+  font: 14px/1.7 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  transition: border-color 160ms ease, box-shadow 160ms ease, background-color 180ms ease;
+}
+
+textarea::placeholder {
+  color: var(--muted);
+  opacity: 0.75;
+}
+
+textarea:focus,
+button:focus-visible {
+  border-color: var(--focus);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--focus) 22%, transparent);
+  outline: none;
+}
+
+.form-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 20px;
+}
+
+.hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.open-button {
+  min-height: 46px;
+  flex: 0 0 auto;
+  padding: 0 22px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--accent);
+  color: #fff;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 160ms ease, transform 160ms ease;
+}
+
+.open-button:hover {
+  background: var(--accent-hover);
+  transform: translateY(-1px);
+}
+
+.open-button:active {
+  transform: translateY(0);
+}
+
+@media (max-width: 520px) {
+  body {
+    padding: 16px 12px;
+  }
+
+  main {
+    border-radius: 18px;
+  }
+
+  .form-footer {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .open-button {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 </style>
 </head>
 <body>
 <main>
-<p>Open multiple urls in new tabs.<br>Enter as a list with line breaks only.</p>
-<textarea></textarea><br>
-<button onclick="f()">open</button>
+  <div class="topbar">
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Dark mode" aria-pressed="false">
+      <svg class="sun-icon" viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="12" r="4"></circle>
+        <path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"></path>
+      </svg>
+      <span>Dark mode</span>
+    </button>
+  </div>
+  <p class="eyebrow">A faster way to open links</p>
+  <h1>Open multiple links</h1>
+  <p class="intro">Paste your URLs below, one per line, and open them all in separate tabs.</p>
+  <label for="urls">Your URLs</label>
+  <textarea id="urls" placeholder="https://example.com&#10;https://another-example.com" spellcheck="false"></textarea>
+  <div class="form-footer">
+    <p class="hint">One URL per line. Your browser may ask to allow pop-ups.</p>
+    <button class="open-button" id="open-button" type="button">Open links</button>
+  </div>
 </main>
 <script>
-const f=()=>{
-  const ta=document.querySelector('textarea');
-  const urls=ta.value
+const root = document.documentElement;
+const themeToggle = document.querySelector('#theme-toggle');
+const textarea = document.querySelector('#urls');
+const savedTheme = localStorage.getItem('windowopen-theme');
+const systemPrefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+
+const setTheme = (theme) => {
+  root.dataset.theme = theme;
+  const isDark = theme === 'dark';
+  themeToggle.setAttribute('aria-pressed', String(isDark));
+  themeToggle.querySelector('svg').innerHTML = isDark
+    ? '<path d="M20.9 13A9 9 0 0 1 11 3.1 9 9 0 1 0 20.9 13Z"></path>'
+    : '<circle cx="12" cy="12" r="4"></circle><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"></path>';
+  document.querySelector('meta[name="theme-color"]').content = isDark ? '#10131d' : '#f3f5fa';
+};
+
+setTheme(savedTheme || (systemPrefersDark ? 'dark' : 'light'));
+themeToggle.addEventListener('click', () => {
+  const nextTheme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+  setTheme(nextTheme);
+  localStorage.setItem('windowopen-theme', nextTheme);
+});
+
+document.querySelector('#open-button').addEventListener('click', () => {
+  const urls = textarea.value
     .split(/\r?\n/)
     .map(s=>s.trim())
     .filter(Boolean);
 
   if(!urls.length){
-    alert('enter at least one url first.');
+    alert('Enter at least one URL first.');
     return;
   }
 
-  ta.value=urls.join('\n');
+  textarea.value=urls.join('\n');
   urls.forEach(u=>window.open(u));
-}
+});
 </script>
 </body>
 </html>
