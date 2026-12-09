@@ -256,6 +256,7 @@
         <div class="top">
             <button class="tool" id="repeat" title="Frage wiederholen" hidden>🔊</button>
             <button class="tool" id="level" title="Schwierigkeit" hidden>⭐ Leicht</button>
+            <button class="tool" id="scramble" title="Reihenfolge der Tasten mischen" aria-pressed="false">🔀 Mischen: Aus</button>
             <button class="tool" id="mode" title="Quiz / Lernen">🎯 Quiz</button>
             <button class="tool" id="fullscreen" title="Vollbild">⛶</button>
         </div>
@@ -465,6 +466,7 @@
 
         // Quiz state: null in learn mode
         let quiz = null;
+        let scramble = false;
         // Hard level: the question is only spoken, the screen shows 👂 instead of the character
         let hard = false;
         // Storage key keeps the old project name so saved levels survive the rename
@@ -473,6 +475,24 @@
         function learn(item) {
             show(item.learnHtml);
             speak(item.learnSay);
+        }
+
+        function shuffleKeys() {
+            for (const parent of [lettersEl, numbersEl]) {
+                const buttons = Array.from(parent.children);
+                for (let i = buttons.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [buttons[i], buttons[j]] = [buttons[j], buttons[i]];
+                }
+                if (buttons.length > 1 && buttons.every((btn, i) => btn === parent.children[i])) {
+                    [buttons[0], buttons[1]] = [buttons[1], buttons[0]];
+                }
+                buttons.forEach(btn => parent.appendChild(btn));
+            }
+        }
+
+        function restoreKeyOrder() {
+            ITEMS.forEach(item => item.parent.appendChild(item.btn));
         }
 
         function askQuestion() {
@@ -484,6 +504,7 @@
 
         function nextQuestion() {
             if (!quiz) return;
+            if (scramble) shuffleKeys();
             document.querySelectorAll('.key.hint').forEach(k => k.classList.remove('hint'));
             let target;
             do {
@@ -530,11 +551,25 @@
         const modeBtn = document.getElementById('mode');
         const repeatBtn = document.getElementById('repeat');
         const levelBtn = document.getElementById('level');
+        const scrambleBtn = document.getElementById('scramble');
         const startHtml = display.innerHTML;
+        const updateScrambleBtn = () => {
+            scrambleBtn.textContent = `🔀 Mischen: ${scramble ? 'An' : 'Aus'}`;
+            scrambleBtn.setAttribute('aria-pressed', String(scramble));
+        };
         const updateLevelBtn = () => {
             levelBtn.textContent = hard ? '⭐⭐ Schwer' : '⭐ Leicht';
         };
         updateLevelBtn();
+        scrambleBtn.addEventListener('click', () => {
+            scramble = !scramble;
+            updateScrambleBtn();
+            if (scramble) {
+                if (quiz) shuffleKeys();
+            } else {
+                restoreKeyOrder();
+            }
+        });
         levelBtn.addEventListener('click', () => {
             hard = !hard;
             try { localStorage.setItem('kinder-tastatur-level', hard ? 'hard' : 'easy'); } catch (e) {}
