@@ -110,78 +110,167 @@
         </div>
         <button id="clear">Clear</button>
         <button id="fullscreen">Full</button>
-        <button id="hide" onclick="document.querySelector('#controls').remove()">Hide</button>
+        <button id="hide">Hide</button>
     </div>
     <canvas id="canvas"></canvas>
 
     <script>
         const canvas = document.getElementById('canvas');
         const ctx = canvas.getContext('2d');
+        const controls = document.getElementById('controls');
         const sizeInput = document.getElementById('size');
         const colorInput = document.getElementById('color');
         const clearButton = document.getElementById('clear');
         const fullscreenButton = document.getElementById('fullscreen');
+        const hideButton = document.getElementById('hide');
 
-        // Set canvas size to window size
+        const activePointers = new Map();
+        let canvasCssWidth = 0;
+        let canvasCssHeight = 0;
+
+        // Set canvas size to window size while preserving existing artwork and HiDPI sharpness
         function resizeCanvas() {
-            canvas.width = window.innerWidth;
-            canvas.height = window.innerHeight - 43; // Account for controls height
+            const controlsHeight = controls && controls.isConnected ? controls.offsetHeight : 0;
+            canvas.style.top = `${controlsHeight}px`;
+
+            const nextWidth = window.innerWidth;
+            const nextHeight = Math.max(1, window.innerHeight - controlsHeight);
+            const dpr = window.devicePixelRatio || 1;
+            const prevWidth = canvasCssWidth;
+            const prevHeight = canvasCssHeight;
+
+            let snapshot = null;
+            if (canvas.width > 0 && canvas.height > 0 && prevWidth > 0 && prevHeight > 0) {
+                snapshot = document.createElement('canvas');
+                snapshot.width = canvas.width;
+                snapshot.height = canvas.height;
+                const snapshotCtx = snapshot.getContext('2d');
+                snapshotCtx.drawImage(canvas, 0, 0);
+            }
+
+            canvasCssWidth = nextWidth;
+            canvasCssHeight = nextHeight;
+            canvas.width = Math.floor(nextWidth * dpr);
+            canvas.height = Math.floor(nextHeight * dpr);
+
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            if (snapshot) {
+                ctx.drawImage(snapshot, 0, 0, prevWidth, prevHeight);
+            }
         }
 
         resizeCanvas();
         window.addEventListener('resize', resizeCanvas);
 
+        function getCanvasPoint(evt, rect) {
+            return {
+                x: evt.clientX - rect.left,
+                y: evt.clientY - rect.top,
+            };
+        }
+
+        function configureStrokeStyle() {
+            ctx.strokeStyle = colorInput.value;
+            ctx.fillStyle = colorInput.value;
+            ctx.lineWidth = Number(sizeInput.value) * 2;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+        }
+
         // Drawing functions
         function drawCircle(x, y) {
             ctx.beginPath();
-            ctx.arc(x, y, sizeInput.value, 0, Math.PI * 2);
+            ctx.arc(x, y, Number(sizeInput.value), 0, Math.PI * 2);
             ctx.fillStyle = colorInput.value;
             ctx.fill();
         }
 
-        // Touch event handlers
-        function handleStart(evt) {
+        function drawCurve(from, control, to) {
+            configureStrokeStyle();
+            ctx.beginPath();
+            ctx.moveTo(from.x, from.y);
+            ctx.quadraticCurveTo(control.x, control.y, to.x, to.y);
+            ctx.stroke();
+        }
+
+        function drawLine(from, to) {
+            configureStrokeStyle();
+            ctx.beginPath();
+            ctx.moveTo(from.x, from.y);
+            ctx.lineTo(to.x, to.y);
+            ctx.stroke();
+        }
+
+        function advanceStroke(state, nextPoint) {
+            if (nextPoint.x === state.lastPoint.x && nextPoint.y === state.lastPoint.y) {
+                return;
+            }
+            const midPoint = {
+                x: (state.lastPoint.x + nextPoint.x) / 2,
+                y: (state.lastPoint.y + nextPoint.y) / 2,
+            };
+            drawCurve(state.lastMid, state.lastPoint, midPoint);
+            state.lastPoint = nextPoint;
+            state.lastMid = midPoint;
+        }
+
+        function finishStroke(pointerId) {
+            const state = activePointers.get(pointerId);
+            if (!state) return;
+            drawLine(state.lastMid, state.lastPoint);
+            activePointers.delete(pointerId);
+        }
+
+        // Unified pointer event handlers (touch, stylus, mouse + multi-touch)
+        function handlePointerDown(evt) {
+            if (evt.pointerType === 'mouse' && evt.button !== 0) return;
             evt.preventDefault();
-            const touches = evt.changedTouches;
-            
-            for (let i = 0; i < touches.length; i++) {
-                const touch = touches[i];
-                const rect = canvas.getBoundingClientRect();
-                const x = touch.clientX - rect.left;
-                const y = touch.clientY - rect.top;
-                drawCircle(x, y);
+
+            try {
+                canvas.setPointerCapture(evt.pointerId);
+            } catch (_) {
+                // Ignore if pointer capture is unavailable
+            }
+
+            const rect = canvas.getBoundingClientRect();
+            const point = getCanvasPoint(evt, rect);
+            activePointers.set(evt.pointerId, {
+                lastPoint: point,
+                lastMid: point,
+            });
+            drawCircle(point.x, point.y);
+        }
+
+        function handlePointerMove(evt) {
+            const state = activePointers.get(evt.pointerId);
+            if (!state) return;
+
+            if (evt.pointerType === 'mouse' && (evt.buttons & 1) === 0) {
+                finishStroke(evt.pointerId);
+                return;
+            }
+
+            evt.preventDefault();
+            const rect = canvas.getBoundingClientRect();
+            const samples = typeof evt.getCoalescedEvents === 'function'
+                ? evt.getCoalescedEvents()
+                : [];
+            const eventsToProcess = samples.length > 0 ? samples : [evt];
+
+            for (const sample of eventsToProcess) {
+                advanceStroke(state, getCanvasPoint(sample, rect));
             }
         }
 
-        function handleMove(evt) {
+        function handlePointerUpOrCancel(evt) {
+            const state = activePointers.get(evt.pointerId);
+            if (!state) return;
             evt.preventDefault();
-            const touches = evt.changedTouches;
-            
-            for (let i = 0; i < touches.length; i++) {
-                const touch = touches[i];
+            if (evt.type === 'pointerup') {
                 const rect = canvas.getBoundingClientRect();
-                const x = touch.clientX - rect.left;
-                const y = touch.clientY - rect.top;
-                drawCircle(x, y);
+                advanceStroke(state, getCanvasPoint(evt, rect));
             }
-        }
-
-        // Mouse event handlers for desktop testing
-        function handleMouseDown(evt) {
-            evt.preventDefault();
-            const rect = canvas.getBoundingClientRect();
-            const x = evt.clientX - rect.left;
-            const y = evt.clientY - rect.top;
-            drawCircle(x, y);
-        }
-
-        function handleMouseMove(evt) {
-            if (evt.buttons !== 1) return;
-            evt.preventDefault();
-            const rect = canvas.getBoundingClientRect();
-            const x = evt.clientX - rect.left;
-            const y = evt.clientY - rect.top;
-            drawCircle(x, y);
+            finishStroke(evt.pointerId);
         }
 
         // Full screen handling
@@ -220,14 +309,25 @@
 
         // Clear canvas
         clearButton.addEventListener('click', () => {
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.clearRect(0, 0, canvasCssWidth, canvasCssHeight);
         });
 
-        // Add event listeners
-        canvas.addEventListener('touchstart', handleStart, false);
-        canvas.addEventListener('touchmove', handleMove, false);
-        canvas.addEventListener('mousedown', handleMouseDown, false);
-        canvas.addEventListener('mousemove', handleMouseMove, false);
+        // Hide controls and expand canvas to full height
+        hideButton.addEventListener('click', () => {
+            controls.remove();
+            resizeCanvas();
+        });
+
+        // Prevent native touch scrolling/zooming on Safari while pointer events draw
+        canvas.addEventListener('touchstart', (evt) => evt.preventDefault(), { passive: false });
+        canvas.addEventListener('touchmove', (evt) => evt.preventDefault(), { passive: false });
+
+        // Add pointer event listeners
+        canvas.addEventListener('pointerdown', handlePointerDown);
+        canvas.addEventListener('pointermove', handlePointerMove);
+        canvas.addEventListener('pointerup', handlePointerUpOrCancel);
+        canvas.addEventListener('pointercancel', handlePointerUpOrCancel);
+        canvas.addEventListener('lostpointercapture', (evt) => finishStroke(evt.pointerId));
     </script>
 </body>
 </html>
