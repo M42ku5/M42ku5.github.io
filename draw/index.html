@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
+    <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
  <meta name="theme-color" content="#000">
     <title>Touch Drawing</title>
@@ -59,8 +60,9 @@
             cursor: pointer;
             white-space: nowrap;
             padding: 6px 10px;
-            min-width: 60px;
-            font-size: 13px;
+            min-width: 44px;
+            font-size: 16px;
+            line-height: 1.2;
             }
         
         button:active {
@@ -108,9 +110,9 @@
             <label for="color">Color:</label>
             <input type="color" id="color" value="#aa0000">
         </div>
-        <button id="clear">Clear</button>
-        <button id="fullscreen">Full</button>
-        <button id="hide">Hide</button>
+        <button id="clear" aria-label="Clear" title="Clear">🗑️</button>
+        <button id="fullscreen" aria-label="Fullscreen" title="Fullscreen">⛶</button>
+        <button id="hide" aria-label="Hide controls" title="Hide controls">🙈</button>
     </div>
     <canvas id="canvas"></canvas>
 
@@ -276,12 +278,25 @@
         }
 
         // Full screen handling
+        function setFullscreenButtonState(isFullscreen, isError = false) {
+            if (isError) {
+                fullscreenButton.textContent = '🚫';
+                fullscreenButton.setAttribute('aria-label', 'Fullscreen denied');
+                fullscreenButton.title = 'Fullscreen denied';
+                return;
+            }
+            const label = isFullscreen ? 'Exit fullscreen' : 'Fullscreen';
+            fullscreenButton.textContent = isFullscreen ? '↙️' : '⛶';
+            fullscreenButton.setAttribute('aria-label', label);
+            fullscreenButton.title = label;
+        }
+
         function showFullscreenError() {
             fullscreenButton.classList.add('error');
-            fullscreenButton.textContent = 'Denied';
+            setFullscreenButtonState(false, true);
             setTimeout(() => {
                 fullscreenButton.classList.remove('error');
-                fullscreenButton.textContent = 'Full';
+                setFullscreenButtonState(Boolean(document.fullscreenElement));
             }, 2000);
         }
 
@@ -289,7 +304,7 @@
             if (!document.fullscreenElement) {
                 try {
                     await document.documentElement.requestFullscreen();
-                    fullscreenButton.textContent = 'Exit';
+                    setFullscreenButtonState(true);
                 } catch (err) {
                     console.log(`Error attempting to enable full-screen mode: ${err.message}`);
                     showFullscreenError();
@@ -297,7 +312,7 @@
             } else {
                 try {
                     await document.exitFullscreen();
-                    fullscreenButton.textContent = 'Full';
+                    setFullscreenButtonState(false);
                 } catch (err) {
                     console.log(`Error attempting to exit full-screen mode: ${err.message}`);
                 }
@@ -305,7 +320,7 @@
         });
 
         document.addEventListener('fullscreenchange', () => {
-            fullscreenButton.textContent = document.fullscreenElement ? 'Exit' : 'Full';
+            setFullscreenButtonState(Boolean(document.fullscreenElement));
             resizeCanvas();
         });
 
