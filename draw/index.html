@@ -32,12 +32,31 @@
         
         #canvas {
             position: fixed;
-            top: 43px;
+            top: 0;
             left: 0;
             right: 0;
             bottom: 0;
             touch-action: none;
             background: #000000;
+        }
+
+        #controls[hidden],
+        #unhide[hidden] {
+            display: none;
+        }
+
+        #unhide {
+            position: fixed;
+            top: 8px;
+            right: 8px;
+            z-index: 2;
+            opacity: 0.45;
+            transition: opacity 0.15s ease;
+        }
+
+        #unhide:hover,
+        #unhide:active {
+            opacity: 0.9;
         }
         
         .control-group {
@@ -87,7 +106,7 @@
         }
 
         :fullscreen #canvas {
-            top: 43px;
+            top: 0;
             left: 0;
             right: 0;
             bottom: 0;
@@ -114,6 +133,7 @@
         <button id="fullscreen" aria-label="Fullscreen" title="Fullscreen">⛶</button>
         <button id="hide" aria-label="Hide controls" title="Hide controls">🙈</button>
     </div>
+    <button id="unhide" aria-label="Show controls" title="Show controls" hidden>👁️</button>
     <canvas id="canvas"></canvas>
 
     <script>
@@ -125,6 +145,7 @@
         const clearButton = document.getElementById('clear');
         const fullscreenButton = document.getElementById('fullscreen');
         const hideButton = document.getElementById('hide');
+        const unhideButton = document.getElementById('unhide');
 
         const activePointers = new Map();
         let canvasCssWidth = 0;
@@ -132,11 +153,8 @@
 
         // Set canvas size to window size while preserving existing artwork and HiDPI sharpness
         function resizeCanvas() {
-            const controlsHeight = controls && controls.isConnected ? controls.offsetHeight : 0;
-            canvas.style.top = `${controlsHeight}px`;
-
             const nextWidth = window.innerWidth;
-            const nextHeight = Math.max(1, window.innerHeight - controlsHeight);
+            const nextHeight = Math.max(1, window.innerHeight);
             const dpr = window.devicePixelRatio || 1;
             const prevWidth = canvasCssWidth;
             const prevHeight = canvasCssHeight;
@@ -329,11 +347,14 @@
             ctx.clearRect(0, 0, canvasCssWidth, canvasCssHeight);
         });
 
-        // Hide controls and expand canvas to full height
-        hideButton.addEventListener('click', () => {
-            controls.remove();
-            resizeCanvas();
-        });
+        // Toggle controls visibility without shifting or clearing the canvas
+        function setControlsVisible(visible) {
+            controls.hidden = !visible;
+            unhideButton.hidden = visible;
+        }
+
+        hideButton.addEventListener('click', () => setControlsVisible(false));
+        unhideButton.addEventListener('click', () => setControlsVisible(true));
 
         // Prevent native touch scrolling/zooming on Safari while pointer events draw
         canvas.addEventListener('touchstart', (evt) => evt.preventDefault(), { passive: false });
