@@ -35,14 +35,31 @@
             font-size: 14px;
         }
 
-        #muteButton {
+        .controls {
             margin-top: 10px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .controls button {
             padding: 10px 20px;
             background-color: #333;
             color: #fff;
             border: none;
             cursor: pointer;
             font-size: 16px;
+        }
+
+        .controls button:hover {
+            background-color: #444;
+        }
+
+        .controls .speed-button.active {
+            background-color: #666;
+            outline: 1px solid #aaa;
         }
     </style>
 </head>
@@ -54,8 +71,38 @@
     <div>
         <span id="date"></span> | <a id="videoSourceLink" href="" target="_blank">Source</a>
     </div>
-    <button id="muteButton" onclick="toggleMute()">Unmute</button>
-    <script>     
+    <div class="controls">
+        <button id="muteButton" onclick="toggleMute()">Unmute</button>
+        <button class="speed-button" type="button" data-speed="1" aria-pressed="false" onclick="setSpeed(1)">1x</button>
+        <button class="speed-button" type="button" data-speed="1.5" aria-pressed="false" onclick="setSpeed(1.5)">1.5x</button>
+        <button class="speed-button active" type="button" data-speed="2" aria-pressed="true" onclick="setSpeed(2)">2.0x</button>
+    </div>
+    <script>
+        let currentSpeed = 2;
+        const video = document.getElementById('myVideo');
+        const speedButtons = document.querySelectorAll('.speed-button');
+        video.defaultPlaybackRate = currentSpeed;
+        video.playbackRate = currentSpeed;
+
+        function updateSpeedButtons(rate) {
+            speedButtons.forEach(button => {
+                const isActive = Number(button.dataset.speed) === rate;
+                button.classList.toggle('active', isActive);
+                button.setAttribute('aria-pressed', String(isActive));
+            });
+        }
+
+        function setSpeed(rate) {
+            currentSpeed = rate;
+            video.defaultPlaybackRate = rate;
+            video.playbackRate = rate;
+            updateSpeedButtons(rate);
+        }
+
+        video.addEventListener('ratechange', () => {
+            updateSpeedButtons(video.playbackRate);
+        });
+
         fetch('https://www.tagesschau.de/multimedia/sendung/tagesschau_in_100_sekunden/podcast-ts100-video-100~podcast.xml')
             .then(response => response.text())
             .then(data => {
@@ -64,17 +111,16 @@
                 const videoSource = xmlDoc.querySelector('item enclosure').getAttribute('url');
                 const pubDate = xmlDoc.querySelector('item pubDate').innerHTML;
 
-                const video = document.getElementById('myVideo');
                 video.querySelector('source').src = videoSource;
                 document.getElementById('videoSourceLink').href = videoSource;
                 document.getElementById('date').innerHTML = pubDate;
 
                 video.load();
-                video.playbackRate = 2;
+                video.defaultPlaybackRate = currentSpeed;
+                video.playbackRate = currentSpeed;
             });
 
         function toggleMute() {
-            const video = document.getElementById('myVideo');
             const muteButton = document.getElementById('muteButton');
             video.muted = !video.muted;
             muteButton.textContent = video.muted ? 'Unmute' : 'Mute';
